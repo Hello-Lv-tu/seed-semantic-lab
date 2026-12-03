@@ -4,60 +4,70 @@
 
 ## 当前目标
 
-V0.2：验证外部语义关联图谱能否改善已训练模型对真实工程系统 Seed 的整体认知、
-关联发现、异常推演与自我修正。当前只完成机制实现与小规模真实先导，不进入
-大预算正式 A/B。
+V0.3：在 V0.2 语义图谱上增加“命题驱动 + 验证 + 外部反馈调节”，验证同一模型在
+同一预算下能否产生更多可靠新认知。当前已完成实现、机制测试和一次小规模真实
+先导；先导为负结果，未进入正式 A/B。
 
 ## 已完成
 
-- 复制 Seed 为 A/B 实验副本：`agent-a`（原始）、`agent-b`（新增语义模块）。
-- 冻结两份字节一致的被审查快照 `target-a`/`target-b`；移除 `docs/handoff.md`
-  的已知缺陷清单；各自一个干净 Git 提交。
-- B 新增：
-  - `src/semantic.rs`：节点/边/证据/状态、显式依赖失效、焦点选择、注入、JSONL；
-  - `src/tools/graph.rs`：add_node/add_edge/evidence/refute/invalidate/query/list；
-  - `Agent::build_context` 注入焦点块；`persist_tool_result` 自动记录客观观察；
-    `persist_assistant` 记录焦点是否被回应；
-  - `core.semantic_graph` 开关，默认 false；B 配置开启。
-- A 使用原始 Seed 二进制，未改原有协议/工具/事件/存储。
-- Harness：`harness/run_experiment.py`，记录事件流、Token、调用、墙钟、源码哈希；
-  主运行未产出 JSON 时对两组做相同的收尾请求；B 收尾禁用图谱注入/工具。
-- 隐藏评测：`evaluator/known_defects.json`（D1–D15）与关键词+路径分诊；
-  人工核对为准。
-- 文档：`docs/design.md`、`docs/source-review.md`、`docs/results.md`。
-- 测试：Seed B `cargo test` 全部通过（12+2+11+7 等）；新增 3 个语义图谱单测。
+- 保留 V0.2（`docs/results.md`）及 `agent-b`，新增 `agent-c`。
+- C 新增：
+  - 命题字段：`conditions`、`verification_plan`、`explored_count`、
+    `duplicate_count`、`risk`、`last_feedback`；
+  - Graph 动作：`propose`、`verify`、`perturb`、`pause`、`resume`；
+  - 证据规则：supported/refuted 必须有可验证的 source/log/test；reasoning 只能
+    unknown；unknown 必须有 risk；
+  - 反馈：重复命题 -8，supported -10，refuted -20 并沿 depends_on 传播失效，
+    unknown +4；暂停/恢复；图节点 80、操作 160 的硬预算；
+  - 焦点调度只选 hypothesis/unknown，条件与验证计划加权，重复/已探索降权；
+  - 无开放命题时注入“输出 JSON 或提出新条件命题”。
+- 三组隔离：A 原始 Seed；B V0.2；C V0.3；三份 target 字节一致，运行前后
+  `mutated=false`。
+- Harness 支持 A/B/C、统一主探索 + 收尾预算、Token/调用/墙钟/图谱日志。
+- 机制测试：`agent-c` 完整测试通过（21 lib + 2 + 11 + 7）；新增重复/verify/
+  refute/pause/budget/重复观察等用例。
+- 文档：`docs/v03-design.md`、`docs/v03-results.md`。
 
-## 先导结果（详见 docs/results.md）
+## 先导结果（详见 docs/v03-results.md）
 
-- pilot4（主结果）：A 命中 D1，B 命中 D5；两组新发现均 0；Token 142k/136k，
-  墙钟 90s/316s。B 图谱 11 节点/4 边/1 证据，焦点回应 3/6。
-- B 的 finding 追溯到图谱 `N11` 与边 `E4`，说明图谱实际参与；
-  但没有证明 B 比 A 发现更多，且 B 明显更慢。
-- 结论：机制运转，但收益未证明；暂不进行大预算正式 A/B。先导总 Token 约 1.2M
-  （含前两组管线修复），不再继续扩大，除非先改进机制。
+| 组 | V-probe | 人工新发现 | Token | 调用 | 墙钟 |
+|---|---|---|---|---|---|
+| A | 1（V1） | 2 新 + 2 公开 D（D1、D2） | 112,996 | 11 | 68s |
+| B | 0 | 0 | 75,202 | 11 | 312s |
+| C | 0 | 0 | 131,313 | 7 | 63s |
+
+C 图谱 21 节点/10 边，7 次注入，焦点回应 2/5；**propose 1 次、verify 0 次**，
+最终 `findings=[]`、`unknowns=2`。模型理解“未验证不能作为 finding”的规则，
+但没有执行任何 `Graph verify`，继续读源码。结论：机制代码可运行，但真实模型
+没有闭合“命题→验证→反馈”循环；不能声称 C 优于 A/B。
 
 ## 待办（按优先级）
 
-1. 提高语义节点产出率：每 2–3 个工具结果至少一个带 source 的 claim/behavior，
-   减少只有 observation/file 节点的空转。
-2. 焦点从文件/观察更快转成具体机制，减少重复注入；评估“每个 finding 必须有
-   graph_id”对报告完整性的影响。
-3. 降低墙钟：批量 Graph 调用、减少自动观察节点、控制收尾轮次。
-4. 至少 2 次重复先导；若 B 在不高于 1.5× 墙钟或 1.2× Token 下多出至少 1 个
-   独立可验证根因，再进入正式 A/B。
-5. 正式 A/B 前复核隐藏评分的关键词匹配，避免把相邻但不同根因误配。
+1. 命题闭合规则：带 `verification_plan` 的命题在结束前必须有一条 `verify`
+   记录（supported/refuted/unknown+risk）；否则程序将其归入 unknown，而不是
+   让模型只读不验。
+2. 允许收尾阶段执行**一次受限** `Graph verify`（不探索、不新增节点），把已读
+   源码证据落到命题状态。
+3. 第一个 proposition 必须是具体条件扰动，不能是原始命题的复述；当前 C 的第一
+   个命题过于泛化，焦点重复 4–5 轮。
+4. 重复先导后再决定正式盲测；正式盲测需要新的未公开源码快照和独立命题。
+5. 不要继续通过调提示词制造 C 的优势；负结果保留。
 
 ## 环境与入口
 
-- 项目：`C:\Apps\Cursor-Isolated\Projects\seed-lab`
+- 项目：`C:\Apps\Cursor-Isolated\Projects\seed-lab`（公开仓库
+  `https://github.com/Hello-Lv-tu/seed-semantic-lab`）
 - 被审查 Seed：`C:\Apps\Cursor-Isolated\Projects\seed2`（未修改）
 - Rust：`C:\Apps\Cursor-Isolated\Home\.cargo\bin`，MSVC target
 - 模型：`gpt-6.2-sol`，经 `https://api.yunsuisui.top/v1`；Key 只在环境变量
   `PLAB_API_KEY`，不写入仓库。
-- 运行：`python harness\run_experiment.py --run-id <id> --groups both ...`
-- 结果：`runs/<id>/`（不入库）；目标快照由 `scripts/prepare_targets.ps1` 生成。
+- 运行：
+  `python harness\run_experiment.py --run-id <id> --groups A,B,C --token-budget 80000 --wall-seconds 500 --finalize-budget 15000 --finalize-wall 150 --rubric evaluator\v03_probes.json`
+- 结果：`runs/<id>/`（不入库）；目标快照由 `scripts/prepare_targets.ps1` 生成，
+  需要额外复制 `target-c`。
 
 ## Git
 
-- 首次提交见根仓库；`research/`、`runs/`、`target-a/b`、`agent-a` 不纳入。
-- `agent-b` 已移除独立 `.git`，由根仓库统一管理。
+- 仓库公开；`research/`、`runs/`、`target-*`、`agent-a/`、`evaluator/v03_probes.json`
+  不纳入。
+- 最新提交见 `git log`；V0.3 代码/文档提交后推送 `origin/master`。

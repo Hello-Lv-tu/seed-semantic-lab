@@ -2,6 +2,7 @@ research/
 runs/
 target-a/
 target-b/
+target-c/
 agent-a/
 */target/
 homes/*/seed.db
@@ -11,3 +12,4 @@ homes/*/semantic/
 *.exe
 __pycache__/
 *.pyc
+evaluator/v03_probes.json

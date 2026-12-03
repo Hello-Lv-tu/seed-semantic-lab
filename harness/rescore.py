@@ -16,6 +16,7 @@ sys.path.insert(0, str(HERE))
 from run_experiment import (  # noqa: E402
     A_TARGET,
     B_TARGET,
+    C_TARGET,
     load_defects,
     parse_report,
     read_graph_log,
@@ -42,7 +43,7 @@ def main(run_dir: str) -> int:
         report = parse_report(text)
         score = score_report(
             {"report": report},
-            A_TARGET if row["group"] == "A" else B_TARGET,
+            {"A": A_TARGET, "B": B_TARGET, "C": C_TARGET}[row["group"]],
             defects,
         )
         row = dict(row)
@@ -59,7 +60,14 @@ def main(run_dir: str) -> int:
             "report_valid",
         ):
             row[key] = score[key]
-        row["graph"] = read_graph_log(group_dir / "graph.jsonl") if row["group"] == "B" else {}
+        row["graph"] = (
+            read_graph_log(
+                group_dir
+                / ("proposition-graph.jsonl" if row["group"] == "C" else "graph.jsonl")
+            )
+            if row["group"] in {"B", "C"}
+            else {}
+        )
         rows.append(row)
 
     lines = [

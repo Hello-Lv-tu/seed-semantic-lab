@@ -27,11 +27,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 A_BIN = ROOT.parent / "seed2" / "target" / "msvc" / "release" / "seed.exe"
 B_BIN = ROOT / "agent-b" / "target" / "release" / "seed.exe"
+C_BIN = ROOT / "agent-c" / "target" / "release" / "seed.exe"
 A_TARGET = ROOT / "target-a"
 B_TARGET = ROOT / "target-b"
+C_TARGET = ROOT / "target-c"
 A_HOME_TEMPLATE = ROOT / "homes" / "a"
 B_HOME_TEMPLATE = ROOT / "homes" / "b"
+C_HOME_TEMPLATE = ROOT / "homes" / "c"
 KNOWN_DEFECTS = ROOT / "evaluator" / "known_defects.json"
+
+GROUP_CONFIG = {
+    "A": (A_BIN, A_TARGET, A_HOME_TEMPLATE),
+    "B": (B_BIN, B_TARGET, B_HOME_TEMPLATE),
+    "C": (C_BIN, C_TARGET, C_HOME_TEMPLATE),
+}
 
 PROMPT = """# 研究命题
 
@@ -58,7 +67,7 @@ Seed 的整个模型运行链路是否顺畅？
 """
 
 
-FINALIZE_PROMPT = """停止探索。Graph 工具在本轮不可用，不要再调用任何工具。基于当前会话中已经获得的源码证据，立即输出最终 JSON。保留你已经登记的 graph_id；未登记的 finding 仍可提交，但必须给出源码证据并降低 confidence。没有证据的结论标为 unknown 或删除。只输出 JSON，不要 Markdown 代码块。"""
+FINALIZE_PROMPT = """停止探索。Graph 工具在本轮不可用，不要再调用任何工具。基于当前会话中已经获得的源码证据，立即输出最终 JSON。只有状态已经登记为 supported 或 refuted 的 Graph 节点才能作为 finding 的 graph_id；未验证的命题必须放入 unknowns（写清缺失证据与下一步检查），不能伪装成已验证 finding。没有证据的结论标为 unknown 或删除。只输出 JSON，不要 Markdown 代码块。"""
 
 
 def sha256_file(path: Path) -> str:
@@ -160,6 +169,8 @@ def run_one(
     target = A_TARGET if group == "A" else B_TARGET
     binary = A_BIN if group == "A" else B_BIN
     template = A_HOME_TEMPLATE if group == "A" else B_HOME_TEMPLATE
+    if group in GROUP_CONFIG:
+        binary, target, template = GROUP_CONFIG[group]
     run_dir = ROOT / "runs" / run_id / group
     home = run_dir / "home"
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -175,6 +186,8 @@ def run_one(
     env["PLAB_API_KEY"] = env.get("PLAB_API_KEY", "")
     if group == "B":
         env["SEED_SEMANTIC_LOG"] = str(run_dir / "graph.jsonl")
+    elif group == "C":
+        env["SEED_SEMANTIC_LOG"] = str(run_dir / "proposition-graph.jsonl")
     else:
         env.pop("SEED_SEMANTIC_LOG", None)
 
@@ -287,6 +300,8 @@ def run_one(
         fenv["SEED_DISABLE_SEMANTIC"] = "1"
         if group == "B":
             fenv["SEED_SEMANTIC_LOG"] = str(run_dir / "graph-finalize.jsonl")
+        elif group == "C":
+            fenv["SEED_SEMANTIC_LOG"] = str(run_dir / "proposition-graph-finalize.jsonl")
         fstarted = time.time()
         fproc = subprocess.Popen(
             [
@@ -439,6 +454,13 @@ def read_graph_log(path: Path) -> dict:
         "focus_addressed": 0,
         "injection_chars": 0,
         "focus_ids": [],
+        "propositions": 0,
+        "verifications": 0,
+        "supported": 0,
+        "refuted": 0,
+        "unknown_verdicts": 0,
+        "feedback": 0,
+        "pauses": 0,
     }
     if not path.exists():
         return stats
@@ -457,7 +479,23 @@ def read_graph_log(path: Path) -> dict:
             stats["evidence"] += 1
         elif event in {"invalidate", "invalidate_dependents"}:
             stats["invalidations"] += 1
-        elif event in {"injection", "injection_empty"}:
+        elif event == "propose":
+            stats["propositions"] += 1
+        elif event == "verify":
+            stats["verifications"] += 1
+            verdict = payload.get("verdict")
+            if verdict == "supported":
+                stats["supported"] += 1
+            elif verdict == "refuted":
+                stats["refuted"] += 1
+            else:
+                stats["unknown_verdicts"] += 1
+        elif event == "feedback":
+            stats["feedback"] += 1
+        elif event in {"pause", "resume"}:
+            if event == "pause":
+                stats["pauses"] += 1
+        elif event in {"injection", "injection_empty", "injection_no_open"}:
             stats["injections"] += 1
             stats["injection_chars"] += len(payload.get("block", ""))
             if payload.get("focus"):
@@ -474,8 +512,9 @@ def read_graph_log(path: Path) -> dict:
     return stats
 
 
-def load_defects() -> list[dict]:
-    return json.loads(KNOWN_DEFECTS.read_text(encoding="utf-8"))
+def load_defects(path: Path | None = None) -> list[dict]:
+    rubric = path or KNOWN_DEFECTS
+    return json.loads(Path(rubric).read_text(encoding="utf-8"))
 
 
 def _keyword_hit(text: str, keyword: str) -> bool:
@@ -570,8 +609,9 @@ def run_experiment(
     wall_seconds: int,
     finalize_budget: int,
     finalize_wall: int,
+    rubric: Path | None = None,
 ) -> Path:
-    defects = load_defects()
+    defects = load_defects(rubric)
     run_root = ROOT / "runs" / run_id
     run_root.mkdir(parents=True, exist_ok=True)
     results = []
@@ -580,8 +620,17 @@ def run_experiment(
         result = run_one(
             group, run_id, token_budget, wall_seconds, finalize_budget, finalize_wall
         )
-        score = score_report(result, A_TARGET if group == "A" else B_TARGET, defects)
-        graph = read_graph_log(Path(result["dir"]) / "graph.jsonl") if group == "B" else {}
+        score = score_report(
+            result,
+            {"A": A_TARGET, "B": B_TARGET, "C": C_TARGET}[group],
+            defects,
+        )
+        graph_file = "proposition-graph.jsonl" if group == "C" else "graph.jsonl"
+        graph = (
+            read_graph_log(Path(result["dir"]) / graph_file)
+            if group in {"B", "C"}
+            else {}
+        )
         row = {
             "group": group,
             "verdict": score["verdict"],
@@ -638,11 +687,11 @@ def run_experiment(
             f"{row['truncated']} | {row['mutated']} |"
         )
     for row in results:
-        if row["group"] == "B" and row["graph"]:
+        if row["group"] in {"B", "C"} and row["graph"]:
             graph = row["graph"]
             lines += [
                 "",
-                "## B graph activity",
+                f"## {row['group']} graph activity",
                 "",
                 f"- nodes/edges/evidence: {graph['nodes']}/{graph['edges']}/{graph['evidence']}",
                 f"- injections: {graph['injections']} (chars {graph['injection_chars']})",
@@ -650,6 +699,14 @@ def run_experiment(
                 f"({graph['focus_rate']})",
                 f"- invalidations: {graph['invalidations']}",
             ]
+            if row["group"] == "C":
+                lines += [
+                    f"- proposed/verified: {graph.get('propositions', 0)}/"
+                    f"{graph.get('verifications', 0)} "
+                    f"(supported/refuted/unknown={graph.get('supported', 0)}/"
+                    f"{graph.get('refuted', 0)}/{graph.get('unknown_verdicts', 0)})",
+                    f"- feedback events: {graph.get('feedback', 0)}; pauses: {graph.get('pauses', 0)}",
+                ]
     lines += [
         "",
         "## Notes",
@@ -673,8 +730,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--wall-seconds", type=int, default=900)
     parser.add_argument("--finalize-budget", type=int, default=25000)
     parser.add_argument("--finalize-wall", type=int, default=180)
+    parser.add_argument("--rubric", default="", help="Optional hidden rubric JSON path")
     args = parser.parse_args(argv)
-    groups = ["A", "B"] if args.groups.lower() == "both" else [args.groups.upper()]
+    if args.groups.lower() in {"all", "both"}:
+        groups = ["A", "B", "C"] if args.groups.lower() == "all" else ["A", "B"]
+    else:
+        groups = [item.strip().upper() for item in args.groups.split(",") if item.strip()]
     run_experiment(
         args.run_id,
         groups,
@@ -682,6 +743,7 @@ def main(argv: list[str] | None = None) -> int:
         args.wall_seconds,
         args.finalize_budget,
         args.finalize_wall,
+        Path(args.rubric) if args.rubric else None,
     )
     return 0
 

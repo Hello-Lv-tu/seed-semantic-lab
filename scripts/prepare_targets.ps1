@@ -5,7 +5,7 @@ $ErrorActionPreference = "Stop"
 $lab = Split-Path $PSScriptRoot -Parent
 $Seed = (Resolve-Path $Seed).Path
 
-foreach ($name in @("target-a", "target-b")) {
+foreach ($name in @("target-a", "target-b", "target-c")) {
     $dst = Join-Path $lab $name
     if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
     New-Item -ItemType Directory -Force -Path $dst | Out-Null
@@ -13,12 +13,14 @@ foreach ($name in @("target-a", "target-b")) {
     if ($LASTEXITCODE -gt 7) { throw "robocopy failed with $LASTEXITCODE" }
 }
 
-# Two independent, byte-identical snapshots; each gets a clean single-commit repo
-# so the audited agent can inspect history without seeing the defect report.
+# Three independent, byte-identical snapshots; each gets a clean single-commit
+# repo so the audited agent can inspect history without seeing the defect report.
 robocopy (Join-Path $lab "target-a") (Join-Path $lab "target-b") /E /NFL /NDL /NJH /NJS /NP | Out-Null
 if ($LASTEXITCODE -gt 7) { throw "robocopy failed with $LASTEXITCODE" }
+robocopy (Join-Path $lab "target-a") (Join-Path $lab "target-c") /E /NFL /NDL /NJH /NJS /NP | Out-Null
+if ($LASTEXITCODE -gt 7) { throw "robocopy failed with $LASTEXITCODE" }
 
-foreach ($name in @("target-a", "target-b")) {
+foreach ($name in @("target-a", "target-b", "target-c")) {
     Push-Location (Join-Path $lab $name)
     if (Test-Path ".git") { Remove-Item -Recurse -Force ".git" }
     git init -q
@@ -45,3 +47,4 @@ function Get-TreeHash($root) {
 
 Write-Host "target-a hash: $(Get-TreeHash (Join-Path $lab 'target-a'))"
 Write-Host "target-b hash: $(Get-TreeHash (Join-Path $lab 'target-b'))"
+Write-Host "target-c hash: $(Get-TreeHash (Join-Path $lab 'target-c'))"
