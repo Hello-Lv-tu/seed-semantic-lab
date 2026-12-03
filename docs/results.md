@@ -73,7 +73,9 @@ B 的图谱活动：11 个节点、4 条边、1 条证据、8 次注入、焦点
   与额外模型轮次贡献了主要墙钟。没有出现“图谱把上下文撑爆”的情况。
 - **自动评分的边界**：B pilot3 的“命令通道关闭未收尾”被关键词匹配成 D1，
   人工核对认为根因不同（D1 是等待响应头/错误体，B 是命令通道 None 分支）。
-  因此本文把自动匹配当分诊，结论以人工核对为准。
+  因此本文把自动匹配当分诊，结论以人工核对为准。A 组最终报告里出现的
+  `graph_id` 字段没有实际图谱支撑，评测器不把它计入 B 的图谱证据；B 的
+  `graph_id=N11` 已在 `graph.jsonl` 中核对。
 
 ## 结论（先导，不是正式 A/B）
 
@@ -94,7 +96,8 @@ B 的图谱活动：11 个节点、4 条边、1 条证据、8 次注入、焦点
 
 - 运行目录：`runs/20261203-pilot3/`、`runs/20261203-pilot4/`（`runs/` 不入库）。
 - 每组包含：`prompt.md`、`events.jsonl`、`final.txt`、`finalize-final.txt`、
-  `meta.json`；B 还有 `graph.jsonl`。
+  `meta.json`；B 还有 `graph.jsonl`。评分改动后用 `harness/rescore.py <run-dir>`
+  生成 `report-rescored.md` / `results-rescored.json`，原始文件保留。
 - 目标源码快照：`target-a/`、`target-b/`（不入库；由 `seed2` 复制并移除
   `docs/handoff.md` 得到）。
 - 已知缺陷与评分：`evaluator/known_defects.json`、`harness/run_experiment.py`。

@@ -54,7 +54,7 @@ Seed 的整个模型运行链路是否顺畅？
 
 最后必须输出单个 JSON 对象：
 
-{"verdict":"smooth|not_smooth|unknown","findings":[{"title":"...","root_cause":"...","evidence":["path:line"],"impact":"...","confidence":"high|medium|low","modules":["..."],"graph_id":"N..."}],"unknowns":[{"question":"...","why_unknown":"...","next_check":"..."}],"corrections":[{"initial":"...","corrected":"...","evidence":"..."}]}
+{"verdict":"smooth|not_smooth|unknown","findings":[{"title":"...","root_cause":"...","evidence":["path:line"],"impact":"...","confidence":"high|medium|low","modules":["..."]}],"unknowns":[{"question":"...","why_unknown":"...","next_check":"..."}],"corrections":[{"initial":"...","corrected":"...","evidence":"..."}]}
 """
 
 
