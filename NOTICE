@@ -1,0 +1,19 @@
+# Third-party notices
+
+This repository is an experimental research harness. It contains:
+
+- `agent-b/`: a modified copy of the Seed coding agent. Seed is distributed
+  under the MIT license by its original authors. The experimental changes
+  (semantic graph, Graph tool, context injection) are also MIT licensed.
+- `docs/source-review.md`: a review of public projects. No source code from
+  these projects is included in this repository.
+
+Reviewed projects and licenses:
+
+- Microsoft GraphRAG — MIT
+- Aider — Apache License 2.0
+- OpenCode Dynamic Context Pruning — AGPL-3.0 (ideas only; no code copied)
+- Stateright — MIT
+
+The Truth Maintenance System reference is Doyle's 1979 MIT AI Memo AIM-521;
+the implementation here is an independent, simplified dependency tracker.
