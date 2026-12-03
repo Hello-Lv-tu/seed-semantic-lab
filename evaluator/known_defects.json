@@ -1,0 +1,390 @@
+[
+  {
+    "id": "D1",
+    "severity": "high",
+    "title": "Stop/Steer/Shutdown cannot take effect while waiting for response headers or error bodies",
+    "root_cause": "ModelClient::open awaits reqwest send without a response-header timeout and run_turn cannot drain the command queue during that await.",
+    "paths": [
+      "src/model/client.rs",
+      "src/agent.rs"
+    ],
+    "keywords": [
+      "stop",
+      "steer",
+      "shutdown",
+      "open",
+      "响应头",
+      "超时",
+      "timeout",
+      "await",
+      "send",
+      "取消",
+      "停止",
+      "挂起",
+      "错误响应体"
+    ],
+    "strong": [
+      "stop",
+      "steer",
+      "shutdown",
+      "响应头",
+      "timeout",
+      "取消",
+      "停止",
+      "超时",
+      "挂起"
+    ]
+  },
+  {
+    "id": "D2",
+    "severity": "high",
+    "title": "Steer and Stop together drop the steer message in tool phase; stream end prefers steer over stop",
+    "root_cause": "The control merge and ordering in execute_tools/consume_stream handle stop and steer asymmetrically, so pending steer messages are lost or stop is ignored.",
+    "paths": [
+      "src/agent.rs"
+    ],
+    "keywords": [
+      "steer",
+      "stop",
+      "drain_commands",
+      "control",
+      "merge",
+      "工具阶段",
+      "丢弃",
+      "消息",
+      "引导"
+    ],
+    "strong": [
+      "steer",
+      "stop",
+      "引导",
+      "停止",
+      "丢弃"
+    ]
+  },
+  {
+    "id": "D3",
+    "severity": "medium",
+    "title": "API key lookup errors are swallowed and an unauthenticated request is sent",
+    "root_cause": "ModelClient::open uses if let Ok(Some(key)) and ignores the Err case from profile.api_key().",
+    "paths": [
+      "src/model/client.rs",
+      "src/config.rs"
+    ],
+    "keywords": [
+      "api_key",
+      "if let ok",
+      "swallow",
+      "吞掉",
+      "未认证",
+      "unauthenticated",
+      "authorization",
+      "无认证"
+    ],
+    "strong": [
+      "api_key",
+      "swallow",
+      "吞掉",
+      "unauthenticated",
+      "未认证",
+      "无认证"
+    ]
+  },
+  {
+    "id": "D4",
+    "severity": "medium",
+    "title": "Chat image tool results interleave user messages between tool messages",
+    "root_cause": "openai_chat::build_request pushes a user image message inside the tool result loop, producing assistant,tool,user,tool,user role order.",
+    "paths": [
+      "src/model/openai_chat.rs"
+    ],
+    "keywords": [
+      "image",
+      "tool",
+      "user",
+      "role",
+      "顺序",
+      "interleave",
+      "assistant,tool,user"
+    ],
+    "strong": [
+      "image",
+      "interleave",
+      "role"
+    ]
+  },
+  {
+    "id": "D5",
+    "severity": "medium",
+    "title": "Streaming deltas are dropped when the bounded channel is full and the final message is suppressed",
+    "root_cause": "dispatch_events uses try_send and the CLI suppresses the complete final text after printing deltas, so a full channel loses characters.",
+    "paths": [
+      "src/model/client.rs",
+      "src/main.rs"
+    ],
+    "keywords": [
+      "try_send",
+      "delta",
+      "channel",
+      "backpressure",
+      "丢",
+      "printed_text",
+      "流式",
+      "截断",
+      "增量"
+    ],
+    "strong": [
+      "try_send",
+      "printed_text",
+      "backpressure",
+      "丢",
+      "截断"
+    ]
+  },
+  {
+    "id": "D6",
+    "severity": "medium-high",
+    "title": "Config redaction only masks api_key; headers/proxy/base_url credentials are printed",
+    "root_cause": "Config::redacted_toml redacts only the api_key field, while seed config/models print other fields verbatim.",
+    "paths": [
+      "src/config.rs",
+      "src/main.rs"
+    ],
+    "keywords": [
+      "redact",
+      "脱敏",
+      "headers",
+      "proxy",
+      "base_url",
+      "credential",
+      "凭据",
+      "明文"
+    ],
+    "strong": [
+      "redact",
+      "脱敏",
+      "headers",
+      "proxy",
+      "credential"
+    ]
+  },
+  {
+    "id": "D7",
+    "severity": "medium",
+    "title": "Grep/Glob include hidden files by default",
+    "root_cause": "The ignore walkers are configured with .hidden(false), so .env and .git contents are searched.",
+    "paths": [
+      "src/tools/grep.rs",
+      "src/tools/glob.rs"
+    ],
+    "keywords": [
+      "hidden",
+      ".hidden",
+      ".env",
+      ".git",
+      "隐藏文件",
+      "ignore"
+    ],
+    "strong": [
+      ".hidden",
+      "hidden",
+      "隐藏文件"
+    ]
+  },
+  {
+    "id": "D8",
+    "severity": "medium",
+    "title": "Grep/Glob run synchronous filesystem traversal inside async functions",
+    "root_cause": "The tools perform blocking walk/search on the Tokio worker and only check cancellation between files.",
+    "paths": [
+      "src/tools/grep.rs",
+      "src/tools/glob.rs"
+    ],
+    "keywords": [
+      "blocking",
+      "spawn_blocking",
+      "async",
+      "tokio",
+      "阻塞",
+      "取消",
+      "walk",
+      "search"
+    ],
+    "strong": [
+      "spawn_blocking",
+      "blocking",
+      "阻塞",
+      "async"
+    ]
+  },
+  {
+    "id": "D9",
+    "severity": "low-medium",
+    "title": "Edit/Write read existing files without a size cap while Read has a 16 MB cap",
+    "root_cause": "Edit and Write load the full existing file before matching/replacing, with no MAX_TEXT_BYTES guard.",
+    "paths": [
+      "src/tools/edit.rs",
+      "src/tools/write.rs",
+      "src/tools/read.rs"
+    ],
+    "keywords": [
+      "size",
+      "cap",
+      "16 mb",
+      "大小",
+      "上限",
+      "read_to_string",
+      "edit",
+      "write"
+    ],
+    "strong": [
+      "16 mb",
+      "size cap",
+      "大小",
+      "上限"
+    ]
+  },
+  {
+    "id": "D10",
+    "severity": "low",
+    "title": "Attachments are write-only; switching agent clears pending attachments and leaves orphan files",
+    "root_cause": "AttachmentStore has no deletion path and ChatState replaces pending_parts on agent switch.",
+    "paths": [
+      "src/attachment.rs",
+      "src/main.rs"
+    ],
+    "keywords": [
+      "attachment",
+      "orphan",
+      "delete",
+      "pending",
+      "切换",
+      "附件",
+      "清理"
+    ],
+    "strong": [
+      "orphan",
+      "attachment",
+      "附件"
+    ]
+  },
+  {
+    "id": "D11",
+    "severity": "low",
+    "title": "/main chooses a main agent by random UUID order instead of recent use",
+    "root_cause": "The main agent selection iterates a BTreeMap keyed by random UUID rather than an LRU timestamp.",
+    "paths": [
+      "src/main.rs",
+      "src/runtime.rs"
+    ],
+    "keywords": [
+      "/main",
+      "uuid",
+      "random",
+      "最近",
+      "lru",
+      "排序",
+      "main agent"
+    ],
+    "strong": [
+      "/main",
+      "uuid",
+      "lru"
+    ]
+  },
+  {
+    "id": "D12",
+    "severity": "low",
+    "title": "Relative /image and /file paths still resolve against the CLI start directory after resume/switch",
+    "root_cause": "Attachment path resolution uses the process cwd rather than the active session cwd.",
+    "paths": [
+      "src/main.rs",
+      "src/attachment.rs"
+    ],
+    "keywords": [
+      "relative",
+      "/image",
+      "/file",
+      "cwd",
+      "相对路径",
+      "session",
+      "切换",
+      "恢复"
+    ],
+    "strong": [
+      "/image",
+      "/file",
+      "relative",
+      "相对路径"
+    ]
+  },
+  {
+    "id": "D13",
+    "severity": "low",
+    "title": "Inspect shows stale usage when the latest response has no reported usage",
+    "root_cause": "last_assistant_usage returns the most recent reported usage instead of the latest turn's usage state.",
+    "paths": [
+      "src/context.rs",
+      "src/main.rs"
+    ],
+    "keywords": [
+      "usage",
+      "inspect",
+      "stale",
+      "旧",
+      "reported",
+      "最后一次",
+      "token"
+    ],
+    "strong": [
+      "usage",
+      "inspect",
+      "stale",
+      "旧"
+    ]
+  },
+  {
+    "id": "D14",
+    "severity": "low",
+    "title": "AgentRegistry::stop does not remove dead handles",
+    "root_cause": "stop sends Shutdown but leaves the handle in the BTreeMap, so dead agents accumulate.",
+    "paths": [
+      "src/runtime.rs"
+    ],
+    "keywords": [
+      "stop",
+      "handle",
+      "remove",
+      "dead",
+      "registry",
+      "清理",
+      "句柄"
+    ],
+    "strong": [
+      "handle",
+      "dead",
+      "registry",
+      "句柄"
+    ]
+  },
+  {
+    "id": "D15",
+    "severity": "low/unverified",
+    "title": "Chat parser ignores delta.refusal and may produce an empty assistant message",
+    "root_cause": "The Chat Completions parser handles content/tool calls but not the refusal delta.",
+    "paths": [
+      "src/model/openai_chat.rs"
+    ],
+    "keywords": [
+      "refusal",
+      "delta",
+      "empty",
+      "空",
+      "chat",
+      "parser"
+    ],
+    "strong": [
+      "refusal"
+    ]
+  }
+]

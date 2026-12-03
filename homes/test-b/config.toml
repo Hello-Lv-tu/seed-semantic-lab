@@ -1,0 +1,24 @@
+[core]
+max_concurrency = 4
+shell_timeout_ms = 120000
+tool_output_bytes = 65536
+max_read_lines = 2000
+log = "warn"
+semantic_graph = true
+
+[defaults]
+model = "relay"
+
+[[models]]
+name = "relay"
+protocol = "openai_chat"
+base_url = "https://api.yunsuisui.top/v1"
+model = "gpt-6.2-sol"
+api_key_env = "PLAB_API_KEY"
+context_window = 131072
+max_output_tokens = 8192
+temperature = 0.2
+supports_images = false
+
+[models.headers]
+User-Agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"

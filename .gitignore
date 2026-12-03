@@ -1,0 +1,13 @@
+research/
+runs/
+target-a/
+target-b/
+agent-a/
+*/target/
+homes/*/seed.db
+homes/*/seed.db-*
+homes/*/attachments/
+homes/*/semantic/
+*.exe
+__pycache__/
+*.pyc
